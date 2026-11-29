@@ -1,0 +1,69 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PM | Dark Artifacts</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #111114;
+  color: #e0e0e0;
+  font-family: Arial, sans-serif;
+}
+header {
+  text-align: center;
+  padding: 35px 15px;
+  border-bottom: 1px solid #444;
+}
+.logo {
+  font-family: Georgia, serif;
+  font-size: 64px;
+  color: #c0c0c0;
+  letter-spacing: 8px;
+}
+.subtitle {
+  font-size: 12px;
+  letter-spacing: 4px;
+}
+main { padding: 20px; }
+.category {
+  background: linear-gradient(135deg,#29292e,#17171a);
+  border: 1px solid #444;
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 14px;
+  font-size: 20px;
+}
+footer {
+  text-align: center;
+  padding: 25px;
+  color: #888;
+  font-size: 12px;
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">PM</div>
+  <div class="subtitle">PAVEL DARK ARTIFACTS</div>
+</header>
+<main>
+  <h2>Каталог</h2>
+  <div class="category">Маски</div>
+  <div class="category">Фигурки</div>
+  <div class="category">Игрушки</div>
+  <div class="category">Картины</div>
+</main>
+<footer>PM © 2026 — Авторские работы</footer>
+<script>
+if (window.Telegram && Telegram.WebApp) {
+  Telegram.WebApp.ready();
+  Telegram.WebApp.expand();
+}
+</script>
+</body>
+</html>
