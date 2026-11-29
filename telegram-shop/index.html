@@ -3,67 +3,228 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PM | Dark Artifacts</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: #111114;
-  color: #e0e0e0;
-  font-family: Arial, sans-serif;
-}
-header {
-  text-align: center;
-  padding: 35px 15px;
-  border-bottom: 1px solid #444;
-}
-.logo {
-  font-family: Georgia, serif;
-  font-size: 64px;
-  color: #c0c0c0;
-  letter-spacing: 8px;
-}
-.subtitle {
-  font-size: 12px;
-  letter-spacing: 4px;
-}
-main { padding: 20px; }
-.category {
-  background: linear-gradient(135deg,#29292e,#17171a);
-  border: 1px solid #444;
-  border-radius: 12px;
-  padding: 25px;
-  margin-bottom: 14px;
-  font-size: 20px;
-}
-footer {
-  text-align: center;
-  padding: 25px;
-  color: #888;
-  font-size: 12px;
-}
+*{box-sizing:border-box}
+body{margin:0;background:#111114;color:#eee;font-family:Arial,sans-serif;padding-bottom:85px}
+header{text-align:center;padding:25px 10px;border-bottom:1px solid #38383d}
+.logo{font:54px Georgia,serif;letter-spacing:8px;color:#ccc}
+.subtitle{font-size:10px;letter-spacing:3px;color:#aaa}
+main{max-width:900px;margin:auto;padding:15px}
+h2{font-size:23px}
+button{font:inherit;color:inherit;cursor:pointer}
+.filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:15px}
+.filters button{white-space:nowrap;background:#252529;border:1px solid #444;border-radius:20px;padding:10px 14px;font-size:13px}
+.filters button.active{background:#ccc;color:#111}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.product{background:#202024;border:1px solid #38383d;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.product img{width:100%;aspect-ratio:1;object-fit:cover;cursor:pointer}
+.info{padding:12px;flex:1;display:flex;flex-direction:column;gap:8px}
+.name{font-size:15px;font-weight:bold}
+.price{font-size:19px;font-weight:bold;color:#ddd}
+.status{font-size:11px;color:#aaa}
+.buy{width:100%;padding:12px 6px;border:0;border-radius:8px;background:linear-gradient(135deg,#ddd,#888);color:#111;font-weight:bold;font-size:13px;margin-top:auto}
+.buy:disabled{opacity:.4}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#19191d;border-top:1px solid #444;padding:10px 5px calc(10px + env(safe-area-inset-bottom));z-index:10}
+nav button{flex:1;background:none;border:0;padding:8px;font-size:13px}
+dialog{background:#202024;color:#eee;border:1px solid #555;border-radius:15px;width:94%;max-width:500px;max-height:90vh;padding:16px}
+dialog::backdrop{background:#000b}
+.gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px}
+.gallery img{width:100%;flex-shrink:0;object-fit:contain;scroll-snap-align:start}
+.description{white-space:pre-wrap;line-height:1.5;color:#ccc}
+.close{background:#333;border:0;border-radius:8px;padding:10px;margin-bottom:12px}
+.cart-row{display:flex;gap:12px;align-items:center;border-bottom:1px solid #444;padding:12px 0}
+.cart-row img{width:65px;height:65px;object-fit:cover;border-radius:8px}
+.cart-row button{background:#333;border:0;border-radius:6px;padding:8px}
+.muted{color:#999;font-size:13px}
 </style>
 </head>
 <body>
+
 <header>
-  <div class="logo">PM</div>
-  <div class="subtitle">PAVEL DARK ARTIFACTS</div>
+<div class="logo">PM</div>
+<div class="subtitle">PAVEL DARK ARTIFACTS</div>
 </header>
+
 <main>
-  <h2>Каталог</h2>
-  <div class="category">Маски</div>
-  <div class="category">Фигурки</div>
-  <div class="category">Игрушки</div>
-  <div class="category">Картины</div>
+<section id="catalog">
+<h2>Каталог</h2>
+<div class="filters" id="filters"></div>
+<div id="products" class="grid"></div>
+<p id="message">Загрузка товаров...</p>
+</section>
+
+<section id="cartPage" hidden>
+<h2>Корзина</h2>
+<div id="cartItems"></div>
+<h3 id="total"></h3>
+<p class="muted">Оформление заказов подключим следующим этапом.</p>
+</section>
 </main>
-<footer>PM © 2026 — Авторские работы</footer>
+
+<nav>
+<button onclick="showPage(false)">▦ Каталог</button>
+<button onclick="showPage(true)">🛒 Корзина (<span id="count">0</span>)</button>
+</nav>
+
+<dialog id="details"></dialog>
+
 <script>
-if (window.Telegram && Telegram.WebApp) {
-  Telegram.WebApp.ready();
-  Telegram.WebApp.expand();
+const tg = window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();}
+
+let products=[];
+let category="Все";
+let cart={};
+
+try{
+cart=JSON.parse(localStorage.getItem("pm-shop-cart")||"{}")||{};
+}catch(e){cart={};}
+
+const $=id=>document.getElementById(id);
+const money=n=>Number(n).toLocaleString("ru-RU")+" ₽";
+
+function el(tag,cls,text){
+const node=document.createElement(tag);
+if(cls)node.className=cls;
+if(text!==undefined)node.textContent=text;
+return node;
 }
+
+function photo(path){
+const img=el("img");
+img.alt="Фото товара";
+img.loading="lazy";
+if(path){
+const url=new URL(path,location.origin+"/");
+if(url.origin===location.origin)img.src=url.href;
+}
+return img;
+}
+
+async function load(){
+try{
+const res=await fetch("../catalog-github.json",{cache:"no-store"});
+if(!res.ok)throw new Error("Ошибка каталога");
+const data=await res.json();
+products=data.filter(p=>p.published===true);
+$("message").textContent="";
+renderFilters();
+renderProducts();
+updateCart();
+}catch(e){
+$("message").textContent="Не удалось загрузить каталог. Попробуйте открыть магазин заново.";
+}
+}
+
+function renderFilters(){
+const root=$("filters");
+root.replaceChildren();
+const categories=["Все","Маски","Фигурки","Игрушки","Картины"];
+categories.forEach(c=>{
+const b=el("button",c===category?"active":"",c);
+b.onclick=()=>{
+category=c;
+renderFilters();
+renderProducts();
+};
+root.append(b);
+});
+}
+
+function renderProducts(){
+const root=$("products");
+root.replaceChildren();
+const list=products.filter(p=>category==="Все"||p.category===category);
+$("message").textContent=list.length?"":"В этой категории пока нет товаров.";
+list.forEach(p=>{
+const card=el("article","product");
+const img=photo(p.image);
+img.onclick=()=>openProduct(p);
+const info=el("div","info");
+const name=el("div","name",p.title);
+name.onclick=()=>openProduct(p);
+const buy=el("button","buy",p.available?"В корзину":"Нет в наличии");
+buy.disabled=!p.available;
+buy.onclick=()=>add(p.id);
+info.append(name,
+el("div","status",p.available?"В наличии":"Нет в наличии"),
+el("div","price",money(p.price)),buy);
+card.append(img,info);
+root.append(card);
+});
+}
+
+function openProduct(p){
+const d=$("details");
+d.replaceChildren();
+const close=el("button","close","✕ Закрыть");
+close.onclick=()=>d.close();
+const gallery=el("div","gallery");
+const images=[...new Set([p.image,...(p.gallery||[])].filter(Boolean))];
+images.forEach(path=>gallery.append(photo(path)));
+const buy=el("button","buy",p.available?"В корзину":"Нет в наличии");
+buy.disabled=!p.available;
+buy.onclick=()=>add(p.id);
+d.append(close,gallery,
+el("h2","",p.title),
+el("p","muted",p.collection||p.category),
+el("p","price",money(p.price)),
+el("p","",p.size?"Размер: "+p.size:""),
+el("p","description",p.description||""),buy);
+d.showModal();
+}
+
+function add(id){
+const p=products.find(x=>x.id===id);
+if(!p||!p.available)return;
+cart[id]=1;
+updateCart();
+tg?.HapticFeedback?.impactOccurred("light");
+}
+
+function updateCart(){
+const items=$("cartItems");
+items.replaceChildren();
+let count=0,total=0;
+Object.keys(cart).forEach(id=>{
+const p=products.find(x=>x.id===id);
+if(!p||!p.available){
+delete cart[id];
+return;
+}
+count++;
+total+=Number(p.price)||0;
+const row=el("div","cart-row");
+const info=el("div");
+info.style.flex="1";
+info.append(el("div","name",p.title),
+el("div","price",money(p.price)));
+const remove=el("button","","✕");
+remove.onclick=()=>{
+delete cart[id];
+updateCart();
+};
+row.append(photo(p.image),info,remove);
+items.append(row);
+});
+if(!count)items.append(el("p","muted","Корзина пока пуста"));
+$("count").textContent=count;
+$("total").textContent="Итого: "+money(total);
+try{
+localStorage.setItem("pm-shop-cart",JSON.stringify(cart));
+}catch(e){}
+}
+
+function showPage(isCart){
+$("catalog").hidden=isCart;
+$("cartPage").hidden=!isCart;
+window.scrollTo(0,0);
+}
+
+load();
 </script>
 </body>
 </html>
